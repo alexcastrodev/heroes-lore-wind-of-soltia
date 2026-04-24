@@ -7,6 +7,7 @@ import dev.soltia.port.resources.LegacyTextTable;
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.effect.Glow;
 import javafx.scene.image.Image;
@@ -109,8 +110,9 @@ public final class GuardianSelectScreen {
         gc.fillRect(0, 0, viewportWidth, viewportHeight);
 
         if (titleFont != null) {
-            double titleX = Math.round((viewportWidth - titleFont.measureText(titleHeader)) / 2.0);
-            titleFont.drawText(gc, titleHeader, titleX, 18);
+            String header = bigLabel(titleHeader);
+            double titleX = Math.round((viewportWidth - titleFont.measureText(header)) / 2.0);
+            titleFont.drawText(gc, header, titleX, 18);
         }
         if (bodyFont != null) {
             double subtitleX = Math.round((viewportWidth - bodyFont.measureText(subtitleHint)) / 2.0);
@@ -148,8 +150,9 @@ public final class GuardianSelectScreen {
         String selectedName = guardianNames[selectedIndex];
         String selectedDesc = guardianDescriptions[selectedIndex];
         if (titleFont != null && selectedName != null) {
-            double nameX = Math.round((viewportWidth - titleFont.measureText(selectedName)) / 2.0);
-            titleFont.drawText(gc, selectedName, nameX, portraitY + 78);
+            String name = bigLabel(selectedName);
+            double nameX = Math.round((viewportWidth - titleFont.measureText(name)) / 2.0);
+            titleFont.drawText(gc, name, nameX, portraitY + 78);
         }
         if (bodyFont != null && selectedDesc != null) {
             List<String> wrapped = bodyFont.wrapText(selectedDesc, (int) (viewportWidth - 40));
@@ -180,5 +183,9 @@ public final class GuardianSelectScreen {
 
     private static String safeTrim(String raw) {
         return raw == null ? "" : raw.replace('\n', ' ').trim();
+    }
+
+    private static String bigLabel(String raw) {
+        return raw == null ? "" : raw.toUpperCase(Locale.ROOT);
     }
 }

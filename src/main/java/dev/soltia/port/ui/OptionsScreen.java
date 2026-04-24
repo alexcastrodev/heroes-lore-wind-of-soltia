@@ -5,6 +5,7 @@ import dev.soltia.port.resources.LegacyResourceRoot;
 import dev.soltia.port.resources.LegacyTextTable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -117,8 +118,9 @@ public final class OptionsScreen {
         gc.fillRect(0, 0, viewportWidth, viewportHeight);
 
         if (titleFont != null) {
-            double headerX = Math.round((viewportWidth - titleFont.measureText(headerText)) / 2.0);
-            titleFont.drawText(gc, headerText, headerX, 22);
+            String header = bigLabel(headerText);
+            double headerX = Math.round((viewportWidth - titleFont.measureText(header)) / 2.0);
+            titleFont.drawText(gc, header, headerX, 22);
         }
 
         double panelX = 20;
@@ -143,7 +145,7 @@ public final class OptionsScreen {
                 gc.fillRoundRect(panelX + 6, rowY - 4, panelWidth - 12, 20, 6, 6);
             }
 
-            String label = labels[index];
+            String label = bigLabel(labels[index]);
             String value = valueFor(index);
 
             if (titleFont != null) {
@@ -192,5 +194,9 @@ public final class OptionsScreen {
             return fallback;
         }
         return raw.replace('\n', ' ').trim();
+    }
+
+    private static String bigLabel(String raw) {
+        return raw == null ? "" : raw.toUpperCase(Locale.ROOT);
     }
 }
