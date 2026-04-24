@@ -57,7 +57,16 @@ public final class TitleScreenView extends StackPane {
     private BitmapFontRenderer bodyFont;
     private final List<Image> titleFrames = new ArrayList<>();
     private final List<Image> ornamentFrames = new ArrayList<>();
+    private final Particle leftParticle = new Particle();
+    private final Particle rightParticle = new Particle();
     private Image logo;
+
+    private static final class Particle {
+        double x;
+        double y;
+        int frame;
+        double timer;
+    }
     private LoopingMidiPlayer titleMusic;
     private int selectedIndex;
     private int openTopicIndex;
@@ -157,9 +166,45 @@ public final class TitleScreenView extends StackPane {
             }
 
             updateStatusForMainMenu();
+            resetParticle(leftParticle, true);
+            resetParticle(rightParticle, false);
         } catch (Exception exception) {
             errorMessage = exception.getClass().getSimpleName() + ": " + exception.getMessage();
         }
+    }
+
+    private void resetParticle(Particle particle, boolean leftSide) {
+        if (leftSide) {
+            particle.x = 10 + Math.random() * (VIRTUAL_WIDTH / 2.0 - 20);
+        } else {
+            particle.x = (VIRTUAL_WIDTH / 2.0) + 10 + Math.random() * (VIRTUAL_WIDTH / 2.0 - 20);
+        }
+        particle.y = -10 - Math.random() * 40;
+        particle.frame = 0;
+        particle.timer = 0;
+    }
+
+    private void updateParticle(Particle particle, boolean leftSide, double delta) {
+        particle.timer += delta;
+        int frameStep = (int) (particle.timer * 12) & 7;
+        particle.frame = frameStep;
+        double horizontal = (frameStep < 4 ? 1 : -1) * (leftSide ? 1 : -1);
+        particle.x += horizontal * delta * 40.0;
+        particle.y += delta * 60.0;
+        if (particle.y > VIRTUAL_HEIGHT + 10) {
+            resetParticle(particle, leftSide);
+        }
+    }
+
+    private void drawParticle(GraphicsContext gc, Particle particle, boolean leftSide) {
+        if (ornamentFrames.isEmpty()) {
+            return;
+        }
+        int spriteIndex = (particle.frame < 4 ? particle.frame : 8 - particle.frame) + (leftSide ? 0 : 5);
+        spriteIndex = Math.floorMod(spriteIndex, ornamentFrames.size());
+        Image frame = ornamentFrames.get(spriteIndex);
+        // anchor 33 = TOP|HCENTER in J2ME
+        gc.drawImage(frame, particle.x - frame.getWidth() / 2.0, particle.y);
     }
 
     private static String trimLabel(String raw) {
@@ -444,6 +489,10 @@ public final class TitleScreenView extends StackPane {
                 lastFrameNanos = now;
                 elapsedSeconds += deltaSeconds;
                 selectorPhase = (selectorPhase + deltaSeconds * 2.2) % (Math.PI * 2);
+                if (phase == Phase.TITLE_ATTRACT) {
+                    updateParticle(leftParticle, true, deltaSeconds);
+                    updateParticle(rightParticle, false, deltaSeconds);
+                }
                 if (phase == Phase.LOGO_SPLASH && elapsedSeconds >= 2.4) {
                     advancePhase();
                 }
@@ -455,7 +504,12 @@ public final class TitleScreenView extends StackPane {
 
     private void render() {
         GraphicsContext gc = canvas.getGraphicsContext2D();
-        gc.setFill(Color.WHITE);
+        Color background = switch (phase) {
+            case MAIN_MENU, HELP_BROWSER, ABOUT_OVERLAY, PLACEHOLDER_DIALOG, QUIT_CONFIRM,
+                GUARDIAN_SELECT, OPTIONS -> Color.rgb(0x3F, 0x1F, 0x3F);
+            default -> Color.WHITE;
+        };
+        gc.setFill(background);
         gc.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
 
         if (errorMessage != null) {
@@ -523,69 +577,65 @@ public final class TitleScreenView extends StackPane {
     }
 
     private void renderTitleAttract(GraphicsContext gc) {
-        Image currentTitleFrame = frameAt(titleFrames, 3.0);
-        if (currentTitleFrame != null) {
-            double titleX = Math.round((VIRTUAL_WIDTH - currentTitleFrame.getWidth()) / 2.0);
-            gc.drawImage(currentTitleFrame, titleX, 34);
+        // Matches J2ME bg.java case 1: white background, logo composed of title1[2], title1[3], title1[4].
+        double baseX = (VIRTUAL_WIDTH / 2.0) - 60;
+        double baseY = (VIRTUAL_HEIGHT / 2.0) - 68;
+        if (titleFrames.size() > 2) {
+            gc.drawImage(titleFrames.get(2), baseX, baseY + 25);
+        }
+        if (titleFrames.size() > 3) {
+            gc.drawImage(titleFrames.get(3), baseX + 52, baseY + 25);
+        }
+        if (titleFrames.size() > 4) {
+            gc.drawImage(titleFrames.get(4), baseX + 93, baseY + 2);
         }
 
-        drawOrnament(gc, 0, 48, 122, 0.8);
-        drawOrnament(gc, 3, 187, 105, 1.3);
-        drawOrnament(gc, 7, 36, 210, 1.7);
-        drawOrnament(gc, 9, 191, 212, 1.1);
+        drawParticle(gc, leftParticle, true);
+        drawParticle(gc, rightParticle, false);
 
         if (bodyFont != null) {
             if (((int) (elapsedSeconds * 2.5) % 2) == 0) {
                 double promptX = Math.round((VIRTUAL_WIDTH - bodyFont.measureText(pressAnyKeyText)) / 2.0);
-                bodyFont.drawText(gc, pressAnyKeyText, promptX, 272);
+                bodyFont.drawText(gc, pressAnyKeyText, promptX, VIRTUAL_HEIGHT - 45);
             }
-            double versionX = VIRTUAL_WIDTH - bodyFont.measureText(versionText) - 8;
-            bodyFont.drawText(gc, versionText, versionX, 290);
+            double versionX = VIRTUAL_WIDTH - bodyFont.measureText(versionText) - 4;
+            bodyFont.drawText(gc, versionText, versionX, VIRTUAL_HEIGHT - 14);
         }
     }
 
     private void renderMainMenu(GraphicsContext gc) {
-        Image currentTitleFrame = frameAt(titleFrames, 3.0);
-        if (currentTitleFrame != null) {
-            double titleX = Math.round((VIRTUAL_WIDTH - currentTitleFrame.getWidth()) / 2.0);
-            gc.drawImage(currentTitleFrame, titleX, 18);
-        }
-        drawOrnament(gc, 0, 20, 96, 0.8);
-        drawOrnament(gc, 3, 210, 96, 1.2);
+        // Matches J2ME bf.java: scroll panel at (var_int_a, b) = (screenW/2 - 100, screenH/2 - 122),
+        // interior width ~201px. Menu items drawn with bitmap font at (panelX + 201)/2, row Y = b + 35 + 14 + i*16.
+        double panelX = (VIRTUAL_WIDTH / 2.0) - 100;
+        double panelY = (VIRTUAL_HEIGHT / 2.0) - 122;
+        double innerWidth = 201;
+        int rows = Math.max(mainMenuItems.size(), 5);
+        double panelHeight = 35 + (rows * 16) + 12;
+        drawUiFrame(gc, panelX, panelY, innerWidth, panelHeight);
 
-        double panelX = 26;
-        double panelY = 110;
-        double panelWidth = VIRTUAL_WIDTH - 52;
-        double panelHeight = 150;
-        drawUiFrame(gc, panelX, panelY, panelWidth, panelHeight);
-
+        double rowBaseY = panelY + 35 + 14;
         if (titleFont != null) {
-            double baseY = panelY + 14;
-            double rowHeight = 20;
             for (int index = 0; index < mainMenuItems.size(); index++) {
+                double rowY = rowBaseY + (index * 16);
                 boolean selected = index == selectedIndex;
-                double rowY = baseY + (index * rowHeight);
-                if (selected) {
-                    double pulse = 0.5 + (Math.sin(selectorPhase) * 0.5);
-                    gc.setFill(Color.color(0.78, 0.88, 1.0, 0.4 + (pulse * 0.2)));
-                    gc.fillRoundRect(panelX + 8, rowY - 2, panelWidth - 16, 18, 8, 8);
-                    gc.setFill(Color.web("#2b2b2b"));
-                    gc.fillPolygon(
-                        new double[] {panelX + 12, panelX + 18, panelX + 12},
-                        new double[] {rowY + 3, rowY + 8, rowY + 13},
-                        3
-                    );
-                }
                 String label = bigLabel(mainMenuItems.get(index));
-                double textX = Math.round((VIRTUAL_WIDTH - titleFont.measureText(label)) / 2.0);
+                double textX = Math.round(panelX + ((innerWidth - titleFont.measureText(label)) / 2.0));
                 titleFont.drawText(gc, label, textX, rowY);
+                if (selected) {
+                    // Cursor highlight: underline bar pulsating beneath the active row.
+                    double pulse = 0.5 + (Math.sin(selectorPhase) * 0.5);
+                    gc.setFill(Color.color(0.78, 0.12, 0.12, 0.55 + pulse * 0.35));
+                    double barW = titleFont.measureText(label) + 16;
+                    gc.fillRect(textX - 8, rowY + 10, barW, 3);
+                }
             }
         }
 
         if (bodyFont != null) {
-            bodyFont.drawText(gc, statusLine.toString(), 20, 276);
-            bodyFont.drawText(gc, "Setas navegam  ENTER seleciona  ESC Sair", 20, 290);
-            bodyFont.drawText(gc, versionText, VIRTUAL_WIDTH - bodyFont.measureText(versionText) - 8, 306);
+            // J2ME renders "Ok" / "Exit" soft-keys at the bottom corners via bh.a(..., var_char_arr_d, var_char_arr_c).
+            bodyFont.drawText(gc, "Ok", 4, VIRTUAL_HEIGHT - 12);
+            String exit = "Exit";
+            bodyFont.drawText(gc, exit, VIRTUAL_WIDTH - bodyFont.measureText(exit) - 4, VIRTUAL_HEIGHT - 12);
         }
     }
 
@@ -682,24 +732,6 @@ public final class TitleScreenView extends StackPane {
             double footerX = Math.round(x + ((width - bodyFont.measureText(footer)) / 2.0));
             bodyFont.drawText(gc, footer, footerX, y + height - 18);
         }
-    }
-
-    private void drawOrnament(GraphicsContext gc, int baseFrameIndex, double x, double y, double speed) {
-        if (ornamentFrames.isEmpty()) {
-            return;
-        }
-        int oscillatingIndex = baseFrameIndex + (((int) (elapsedSeconds * speed * 4.0)) % 2);
-        Image frame = ornamentFrames.get(Math.floorMod(oscillatingIndex, ornamentFrames.size()));
-        double offsetY = Math.sin((elapsedSeconds * speed) + x) * 4.0;
-        gc.drawImage(frame, x, y + offsetY);
-    }
-
-    private Image frameAt(List<Image> frames, double fps) {
-        if (frames.isEmpty()) {
-            return null;
-        }
-        int index = ((int) (elapsedSeconds * fps)) % frames.size();
-        return frames.get(index);
     }
 
     private void advancePhase() {
